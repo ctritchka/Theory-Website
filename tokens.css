@@ -1,0 +1,19 @@
+:root {
+  --font-display: "Nyght Serif", Georgia, serif;
+  --font-ui: "Inter", system-ui, "PingFang SC", "Microsoft YaHei", sans-serif;
+
+  --bg: #F4F3EE;
+  --bg-bar: #DDDDD9;
+  --ink: #0D1321;
+  --ink-muted: #98999C;
+  --line: #AFB0B0;
+  --tonic: #08755E;
+  --dominant: #FF934F;
+  --subdominant: #785589;
+  --wrong: #E84447;
+  --gradient-brand: linear-gradient(90deg, var(--subdominant), var(--dominant), var(--tonic));
+
+  --radius-sm: 8px; --radius-md: 12px;
+  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-6: 24px; --space-8: 32px;
+  --text-sm: 14px; --text-md: 16px; --text-lg: 24px; --text-xl: 40px;
+}
