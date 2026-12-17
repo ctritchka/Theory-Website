@@ -31,6 +31,7 @@ let activeAudio;
 let listenAudio;
 let listenPosition = 0;
 let listenDuration = 0;
+let listenPlaybackRate = 1;
 let savedProgress;
 let autoplayReview = false;
 let answerAdvanceTimer;
@@ -205,7 +206,7 @@ function scheduleChordAnswerAdvance(audio) {
   if (!audio.paused && audio.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA) startMaximumDuration();
 }
 
-function playAudio(path, label, onEnded, startAt = 0) {
+function playAudio(path, label, onEnded, startAt = 0, playbackRate = 1) {
   setStatus("");
   if (activeAudio) {
     activeAudio.pause();
@@ -222,6 +223,7 @@ function playAudio(path, label, onEnded, startAt = 0) {
   preloadedAudio.delete(path);
   audio.currentTime = startAt;
   audio.volume = audioVolume;
+  audio.playbackRate = playbackRate;
   activeAudio = audio;
   audio.addEventListener("error", () => {
     if (activeAudio === audio) setAudioUnavailable();
@@ -781,7 +783,7 @@ function renderPiecePreview() {
   const score = image(piece.fullScore, "score.fullAlt", "score full-score", { piece: piece.title });
   const controls = document.createElement("div");
   controls.className = "piece-controls listening-controls";
-  controls.append(renderListenPlayer(piece), renderVolumeControl());
+  controls.append(renderListenPlayer(piece), renderSpeedControl(), renderVolumeControl());
   const continueButton = makeButton("listen.continue", beginMeasures, "primary-action continue-practice");
   stageContent.replaceChildren(listeningMode, controls, score);
   stageContent.append(continueButton);
@@ -813,13 +815,33 @@ function renderListenPlayer(piece) {
   return player;
 }
 
+function renderSpeedControl() {
+  const container = document.createElement("label");
+  container.className = "speed-control";
+  const label = document.createElement("span");
+  localize(label, "audio.speed");
+  const slider = document.createElement("input");
+  slider.type = "range";
+  slider.min = "0.5";
+  slider.max = "1.5";
+  slider.step = "0.05";
+  slider.value = String(listenPlaybackRate);
+  localize(slider, "audio.speedLabel", {}, "aria");
+  slider.addEventListener("input", () => {
+    listenPlaybackRate = Number(slider.value);
+    if (listenAudio) listenAudio.playbackRate = listenPlaybackRate;
+  });
+  container.append(label, slider);
+  return container;
+}
+
 function toggleListenPlayback() {
   if (audioUnavailable) return;
   const player = stageContent.querySelector(".listen-player");
   if (!player) return;
   let audio = listenAudio;
   if (!audio) {
-    audio = playAudio(player.dataset.audioPath, `${currentPiece().title} full piece`, undefined, listenPosition);
+    audio = playAudio(player.dataset.audioPath, `${currentPiece().title} full piece`, undefined, listenPosition, listenPlaybackRate);
     if (!audio) return;
     listenAudio = audio;
     bindListenAudio(audio);
@@ -1715,14 +1737,18 @@ function renderCompletionResults() {
   localize(heading, "results.congratulations");
   const questionCount = piece.events.filter(isInteractive).length;
   const correctFirstTry = firstTryCorrect.filter(Boolean).length;
+  const accuracy = Math.round((correctFirstTry / Math.max(questionCount, 1)) * 100);
+  const hintsUsed = masteryStates.filter((mastery) => mastery === "guided" || mastery === "supported").length;
   const actions = document.createElement("div");
   actions.className = "completion-actions";
   const reviewButton = makeButton("results.reviewScore", () => {
+    const overlay = stageContent.querySelector(".completion-overlay");
+    if (overlay) overlay.hidden = true;
     const score = stageContent.querySelector(".review-sequence");
     score?.focus({ preventScroll: true });
     score?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth", block: "start" });
   }, "text-action");
-  const continueButton = makeButton("practice.continue", continueAfterReview, "primary-action");
+  const continueButton = makeButton("results.continue", continueAfterReview, "primary-action");
   actions.append(
     reviewButton,
     continueButton
@@ -1731,15 +1757,20 @@ function renderCompletionResults() {
   results.className = "completion-results";
   results.setAttribute("aria-labelledby", "completion-heading");
   results.setAttribute("aria-live", "polite");
+  results.setAttribute("role", "dialog");
+  results.setAttribute("aria-modal", "true");
   heading.id = "completion-heading";
+  const subtitle = document.createElement("p");
+  subtitle.className = "completion-subtitle";
+  localize(subtitle, "results.complete");
   const score = document.createElement("p");
   score.className = "completion-score";
-  localize(score, "results.score", {
-    correct: new Intl.NumberFormat(getLanguage()).format(correctFirstTry),
-    total: new Intl.NumberFormat(getLanguage()).format(questionCount)
-  });
+  localize(score, "results.score", { accuracy: new Intl.NumberFormat(getLanguage()).format(accuracy) });
+  const hints = document.createElement("p");
+  hints.className = "completion-hints";
+  localize(hints, "results.hintsUsed", { count: new Intl.NumberFormat(getLanguage()).format(hintsUsed) });
   const confusedPair = mostConfusedChordPair(piece);
-  results.append(heading, score);
+  results.append(heading, subtitle, score, hints);
   if (confusedPair) {
     const confusion = document.createElement("p");
     confusion.className = "completion-confusion";
@@ -1752,9 +1783,11 @@ function renderCompletionResults() {
     });
     results.append(confusion);
   }
-  const masterySummary = createResultsMasterySummary(piece);
-  results.append(masterySummary, actions);
-  return results;
+  results.append(actions);
+  const overlay = document.createElement("div");
+  overlay.className = "completion-overlay";
+  overlay.append(results);
+  return overlay;
 }
 
 function mostConfusedChordPair(piece) {
