@@ -1731,6 +1731,7 @@ function continueAfterReview() {
 
 function finishPiece() {
   if (stage !== "piece-review") return;
+  if (completionVisible) return;
   completionVisible = true;
   renderPieceReview();
 }
