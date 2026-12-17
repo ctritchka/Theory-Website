@@ -21,6 +21,7 @@
   --results-modal-width: 28rem;
   --results-modal-height: 32rem;
   --results-overlay: rgb(25 29 28 / 14%);
+  --practice-score-height: clamp(8rem, 22vh, 15rem);
 }
 
 .site-header {
@@ -405,7 +406,7 @@ body:has(.listening-mode) .full-score {
 #stage-content.is-practice .tile-score > img.score,
 .review-sequence .tile-score > img.score {
   width: 100% !important;
-  height: 100% !important;
+  height: var(--practice-score-height) !important;
   max-height: none !important;
   object-fit: contain !important;
   mix-blend-mode: multiply;
@@ -414,7 +415,7 @@ body:has(.listening-mode) .full-score {
 #stage-content.is-practice .tile-score,
 .review-sequence .tile-score {
   width: 100% !important;
-  height: clamp(8rem, 22vh, 15rem) !important;
+  height: var(--practice-score-height) !important;
   min-height: 0 !important;
   overflow: visible !important;
 }
@@ -442,6 +443,7 @@ body:has(.listening-mode) .full-score {
 #stage-content.is-practice .measure-tile.is-active .choice-grid {
   display: grid !important;
   grid-template-columns: repeat(auto-fit, minmax(64px, 64px)) !important;
+  grid-area: choices !important;
   justify-content: center !important;
   gap: var(--space-2) !important;
 }
@@ -465,6 +467,7 @@ body:has(.listening-mode) .full-score {
   grid-column: 2 !important;
   align-self: start;
   margin-top: 0 !important;
+  grid-area: hint !important;
 }
 
 #stage-content.is-practice .measure-tile.is-active .hint-button {
@@ -485,6 +488,37 @@ body:has(.listening-mode) .full-score {
   width: min(92vw, 60rem) !important;
   min-width: 0 !important;
   max-width: 92vw !important;
+}
+
+#stage-content.is-practice .measure-tile {
+  flex: 0 0 min(92vw, 60rem) !important;
+  width: min(92vw, 60rem) !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  max-width: 92vw !important;
+  height: auto !important;
+}
+
+#stage-content.is-practice .measure-tile.is-active {
+  grid-template-columns: minmax(0, 1fr) 72px !important;
+  grid-template-rows: var(--practice-score-height) auto auto auto !important;
+  grid-template-areas:
+    "score score"
+    "prompt prompt"
+    "choices hint"
+    "popup popup" !important;
+}
+
+#stage-content.is-practice .measure-tile.is-active .tile-score {
+  grid-area: score !important;
+}
+
+#stage-content.is-practice .measure-tile.is-active .question-prompt {
+  grid-area: prompt !important;
+}
+
+#stage-content.is-practice .measure-tile.is-active .chord-popup-panel {
+  grid-area: popup !important;
 }
 
 main:has(#stage-content.is-practice) {
@@ -526,6 +560,9 @@ main:has(#stage-content.is-practice) {
 #stage-content.is-practice .measure-tile.is-active .choice-button[data-answer="vii°"] { order: 7 !important; }
 
 @media (max-width: 700px) {
+  :root {
+    --practice-score-height: clamp(8rem, 24vh, 12rem);
+  }
   main {
     height: auto !important;
     min-height: 100dvh;
@@ -594,9 +631,15 @@ main:has(#stage-content.is-practice) {
     grid-template-columns: minmax(0, 1fr) 72px !important;
   }
 
+  #stage-content.is-practice .measure-tile {
+    flex-basis: calc(100vw - 2 * var(--container-gutter)) !important;
+    width: calc(100vw - 2 * var(--container-gutter)) !important;
+    max-width: calc(100vw - 2 * var(--container-gutter)) !important;
+  }
+
   #stage-content.is-practice .tile-score,
   .review-sequence .tile-score {
-    height: clamp(8rem, 24vh, 12rem) !important;
+    height: var(--practice-score-height) !important;
   }
 
   #stage-content.is-practice .measure-tile.is-active .choice-grid {
@@ -682,7 +725,7 @@ main:has(#stage-content.is-practice) {
 }
 
 @media (min-width: 701px) and (max-width: 900px) {
-  #stage-content.is-practice .measure-tile.is-active {
+  #stage-content.is-practice .measure-tile {
     flex-basis: calc(100vw - 2 * var(--container-gutter)) !important;
     width: calc(100vw - 2 * var(--container-gutter)) !important;
     max-width: calc(100vw - 2 * var(--container-gutter)) !important;
@@ -695,5 +738,72 @@ main:has(#stage-content.is-practice) {
   .review-sequence .measure-tile {
     flex-basis: min(72vw, 32rem) !important;
     width: min(72vw, 32rem) !important;
+  }
+}
+
+@media (max-height: 500px) {
+  :root {
+    --practice-score-height: 70px;
+  }
+
+  .site-header {
+    min-height: 56px !important;
+  }
+
+  .sub-header {
+    height: 56px !important;
+    min-height: 56px !important;
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
+  }
+
+  .sub-header #piece-title {
+    top: calc(100% + 4px) !important;
+    font-size: var(--text-lg) !important;
+  }
+
+  .sub-header #piece-composer {
+    top: calc(100% + 4px) !important;
+  }
+
+  #stage-content.is-practice {
+    gap: 0 !important;
+    padding-top: 30px !important;
+  }
+
+  #stage-content.is-practice > .piece-controls {
+    min-height: 44px !important;
+  }
+
+  #stage-content.is-practice .tile-score,
+  .review-sequence .tile-score {
+    height: var(--practice-score-height) !important;
+  }
+
+  #stage-content.is-practice .measure-tile.is-active {
+    grid-template-rows: var(--practice-score-height) auto auto auto !important;
+    gap: 0 !important;
+  }
+
+  #stage-content.is-practice .measure-tile.is-active .choice-grid {
+    gap: 0 !important;
+  }
+
+  #stage-content.is-practice .measure-tile.is-active .question-prompt {
+    margin: 0 !important;
+  }
+
+  #stage-content.is-practice .measure-tile.is-active .choice-button {
+    height: 52px !important;
+    min-height: 52px !important;
+  }
+
+  #stage-content.is-practice .measure-tile.is-active .hint-button {
+    height: 52px !important;
+    min-height: 52px !important;
+  }
+
+  #stage-content.is-practice .measure-tile.is-active .hint-controls {
+    height: 52px !important;
   }
 }
