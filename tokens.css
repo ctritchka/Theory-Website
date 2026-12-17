@@ -586,15 +586,15 @@ main:has(#stage-content.is-practice) {
   }
 
   .sub-header #progress {
-    grid-column: 1;
+    grid-column: 1 / -1;
     grid-row: 1;
-    flex-wrap: wrap;
+    flex-wrap: wrap !important;
+    width: 100%;
     white-space: normal;
   }
 
   .sub-header #phase-progress {
-    grid-column: 2;
-    grid-row: 1;
+    display: none !important;
   }
 
   .sub-header #piece-title {
@@ -604,6 +604,8 @@ main:has(#stage-content.is-practice) {
     width: 100% !important;
     max-width: 100% !important;
     transform: none !important;
+    font-size: 24px !important;
+    font-weight: 400 !important;
     text-align: center;
   }
 
@@ -696,9 +698,31 @@ main:has(#stage-content.is-practice) {
   }
 
   body:has(.listening-mode) .listening-controls {
-    flex-wrap: wrap !important;
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas:
+      "player player"
+      "speed volume";
+    align-items: center;
+    flex-wrap: nowrap !important;
     margin-right: var(--space-3) !important;
     margin-left: var(--space-3) !important;
+  }
+
+  body:has(.listening-mode) .listen-player {
+    grid-area: player;
+    width: 100%;
+  }
+
+  body:has(.listening-mode) .speed-control {
+    grid-area: speed;
+    width: 100%;
+  }
+
+  body:has(.listening-mode) .listening-controls .volume-control {
+    grid-area: volume;
+    justify-self: end;
+    width: auto;
   }
 
   #stage-content:has(.continue-practice)::after {
