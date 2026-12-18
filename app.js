@@ -5,7 +5,6 @@ const pieceTitle = document.querySelector("#piece-title");
 const pieceComposer = document.querySelector("#piece-composer");
 const phaseProgress = document.querySelector("#phase-progress");
 const homeButton = document.querySelector("#home-button");
-const wordmarkHome = document.querySelector("#wordmark-home");
 
 const MAX_WRONG_BEFORE_REVEAL = 3;
 const HINT_LEVELS = 2;
@@ -39,6 +38,7 @@ let answerAdvanceTimer;
 let completionVisible = false;
 let audioVolume = 0.75;
 let curriculumComplete = false;
+let answerCelebrating = false;
 let replays = 0;
 let audioUnavailable = false;
 let audioUnavailableLogged = false;
@@ -51,37 +51,6 @@ const interactionLog = [];
 
 function assetUrl(path) {
   return `assets/${path.split("/").map(encodeURIComponent).join("/")}`;
-}
-
-function createBreadcrumbSeparator() {
-  const separator = document.createElement("span");
-  separator.className = "breadcrumb-separator";
-  separator.setAttribute("aria-hidden", "true");
-  separator.textContent = "/";
-  return separator;
-}
-
-function goToSectionIntroduction() {
-  if (stage === "introduction") return;
-  stopActiveAudio();
-  introIndex = 0;
-  introRevealed = false;
-  resetPiece();
-  setStage("introduction");
-}
-
-function goToPiecePreview() {
-  if (stage === "piece-preview") return;
-  stopActiveAudio();
-  resetPiece();
-  setStage("piece-preview");
-}
-
-function stopActiveAudio() {
-  if (!activeAudio) return;
-  activeAudio.pause();
-  activeAudio.currentTime = 0;
-  activeAudio = undefined;
 }
 
 function currentSection() {
@@ -237,7 +206,7 @@ function scheduleChordAnswerAdvance(audio) {
   if (!audio.paused && audio.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA) startMaximumDuration();
 }
 
-function playAudio(path, label, onEnded, startAt = 0, playbackRate = 1, onTimeUpdate) {
+function playAudio(path, label, onEnded, startAt = 0, playbackRate = 1) {
   setStatus("");
   if (activeAudio) {
     activeAudio.pause();
@@ -259,7 +228,6 @@ function playAudio(path, label, onEnded, startAt = 0, playbackRate = 1, onTimeUp
   audio.addEventListener("error", () => {
     if (activeAudio === audio) setAudioUnavailable();
   }, { once: true });
-  if (onTimeUpdate) audio.addEventListener("timeupdate", onTimeUpdate);
   audio.addEventListener("ended", () => {
     if (activeAudio === audio) {
       if (path === currentPiece().fullAudio) preloadAudio(path);
@@ -465,6 +433,7 @@ function resetPiece() {
   wrongAnswers = 0;
   usedHint = false;
   activeHintLevel = 0;
+  answerCelebrating = false;
   replays = 0;
   answers = [];
   firstTryCorrect = [];
@@ -493,28 +462,16 @@ function renderProgress() {
   }
   pieceTitle.hidden = stage === "introduction";
   pieceComposer.textContent = stage === "home" || stage === "introduction" ? "" : piece.composer;
-  progress.replaceChildren();
-  if (stage !== "home") {
-    const sectionButton = makeButton("", goToSectionIntroduction, "breadcrumb-button");
-    localize(sectionButton, `breadcrumb.section${sectionIndex + 1}`);
-    progress.append(sectionButton);
-    if (stage === "introduction") {
-      progress.append(createBreadcrumbSeparator());
-      const introduction = document.createElement("span");
-      localize(introduction, "breadcrumb.introduction");
-      progress.append(introduction);
-    } else {
-      progress.append(createBreadcrumbSeparator());
-      const pieceButton = makeButton("", goToPiecePreview, "breadcrumb-button");
-      localize(pieceButton, pieceIndex === 0 ? "breadcrumb.pieceOneOfTwo" : "breadcrumb.pieceTwoOfTwo");
-      progress.append(pieceButton);
-      progress.append(createBreadcrumbSeparator());
-      const current = document.createElement("span");
-      localize(current, stage === "piece-preview"
-        ? "breadcrumb.listen"
-        : stage === "measures" ? "breadcrumb.practice" : "breadcrumb.review");
-      progress.append(current);
-    }
+  if (stage === "introduction") localize(progress, "progress.introduction", { n: sectionIndex + 1 });
+  else if (atPiece) localize(progress, "progress.piece", {
+    section: sectionIndex + 1,
+    piece: pieceIndex + 1,
+    total: currentSection().pieces.length
+  });
+  else {
+    progress.textContent = "";
+    delete progress.dataset.i18n;
+    delete progress.dataset.i18nTextVars;
   }
   homeButton.hidden = stage === "home";
   homeButton.classList.add("quiet-button");
@@ -714,7 +671,10 @@ function renderChordIntroduction() {
   visual.className = "intro-chord-visual";
   const label = document.createElement("p");
   label.className = "intro-chord-label";
-  label.textContent = chord.label;
+  localize(label, "intro.chordLabel", {
+    chord: { key: chordFunctionKey(chord) },
+    numeral: chord.label
+  });
   const reveal = document.createElement("div");
   reveal.className = "intro-reveal";
   reveal.append(visual, label);
@@ -743,25 +703,17 @@ function renderChordIntroduction() {
 
 function returnToHome() {
   logInteraction("exit");
-  if (activeAudio && activeAudio === listenAudio) listenPosition = activeAudio.currentTime;
-  stopActiveAudio();
+  if (activeAudio) {
+    activeAudio.pause();
+    if (activeAudio === listenAudio) listenPosition = activeAudio.currentTime;
+    activeAudio = undefined;
+  }
   saveProgress();
   setStage("home");
 }
 
 function shapeImage(numeral, altKey = "", vars = {}) {
   return image(`shapes/${CHORDS[numeral].shape}`, altKey, "shape-image", vars);
-}
-
-function appendChordOverlays(tileScore, answers) {
-  tileScore.querySelectorAll(".chord-overlay").forEach((overlay) => overlay.remove());
-  answers.forEach((answer) => {
-    const overlay = document.createElement("span");
-    overlay.className = "chord-overlay";
-    overlay.setAttribute("aria-hidden", "true");
-    overlay.append(shapeImage(answer));
-    tileScore.append(overlay);
-  });
 }
 
 function chordFunctionKey(chord) {
@@ -963,7 +915,7 @@ function renderPieceControls() {
       logInteraction("replay");
       completionVisible = false;
       renderPieceReview();
-      playAudio(currentPiece().fullAudio, `${currentPiece().title} with answers`, finishPiece, 0, 1, updateReviewScroll);
+      playAudio(currentPiece().fullAudio, `${currentPiece().title} with answers`, finishPiece);
     }));
   }
   controls.append(renderVolumeControl());
@@ -975,16 +927,6 @@ function renderPieceControls() {
     });
   }
   return controls;
-}
-
-function updateReviewScroll() {
-  const sequence = stageContent.querySelector(".review-sequence");
-  const audio = activeAudio;
-  if (!sequence || !audio || !Number.isFinite(audio.duration) || audio.duration <= 0) return;
-  const availableScroll = sequence.scrollWidth - sequence.clientWidth;
-  if (availableScroll <= 0) return;
-  sequence.scrollLeft = Math.min(availableScroll, Math.max(0,
-    (audio.currentTime / audio.duration) * availableScroll));
 }
 
 function makeIconButton(icon, key, onClick) {
@@ -1099,6 +1041,9 @@ function renderScoreSequence() {
       const hintType = activeHintLevel === 1 ? "root note" : "chord note";
       scorePath = `scores/${hintType} highlight/Section ${sectionIndex + 1}/${piece.title}/${event.measure}.svg`;
     }
+    if (isCurrent && answerCelebrating) {
+      scorePath = `scores/chord note highlight/Section ${sectionIndex + 1}/${piece.title}/${event.measure}.svg`;
+    }
     const score = image(
       scorePath,
       isCurrent && activeHintLevel ? "measure.scoreHintAlt" : "measure.scoreAlt",
@@ -1121,7 +1066,19 @@ function renderScoreSequence() {
       }, { once: true });
     }
     tileScore.append(score);
-    appendChordOverlays(tileScore, answered);
+    if (answered.length) {
+      const completion = document.createElement("span");
+      completion.className = "completion-mark";
+      answered.forEach((answer, answerIndex) => {
+        if (answerIndex) completion.append(document.createTextNode(" · "));
+        completion.append(shapeImage(answer));
+        const answerLabel = document.createElement("span");
+        answerLabel.className = "measure-answer";
+        answerLabel.textContent = CHORDS[answer].label;
+        completion.append(answerLabel);
+      });
+      tileScore.append(completion);
+    }
     item.append(label, tileScore);
     const tileStatus = document.createElement("span");
     tileStatus.className = `tile-result${isCurrent ? " is-live" : ""}`;
@@ -1165,7 +1122,7 @@ function renderMeasures() {
     prompt.tabIndex = -1;
     localize(prompt, audioUnavailable ? "practice.prompt.fit" : "practice.prompt.hear");
     const introducedChords = new Set(SECTIONS.slice(0, sectionIndex + 1).flatMap((section) => section.numerals));
-    const choices = renderChoiceButtons([...introducedChords]);
+    const choices = renderChoiceButtons(piece.choices.filter((numeral) => introducedChords.has(numeral)));
     const hintControls = document.createElement("div");
     hintControls.className = "hint-controls";
     const hintButton = makeButton("", () => {
@@ -1408,8 +1365,10 @@ function checkAnswer(selected, event, container) {
       : usedHint
         ? "guided"
         : "solid";
+    answerCelebrating = true;
     localize(feedback, "feedback.correct", { chord: CHORDS[event.chord].label });
     const answerButtons = container.querySelectorAll("[data-answer]");
+    const selectedButton = [...answerButtons].find((button) => button.dataset.answer === selected);
     answerButtons.forEach((button) => {
       button.disabled = true;
     });
@@ -1428,9 +1387,10 @@ function checkAnswer(selected, event, container) {
     if (hintPanel) hintPanel.hidden = true;
     setStatus("");
     renderScoreSequenceForCurrent();
-    stopActiveAudio();
+    animateMasteryShape();
+    if (selectedButton) animateShapeToChordNotes(selectedButton, selected, event);
     window.clearTimeout(answerAdvanceTimer);
-    scheduleChordAnswerAdvance();
+    scheduleChordAnswerAdvance(playAudio(CHORDS[event.chord].audio, `${CHORDS[event.chord].label} chord`));
     return;
   }
 
@@ -1592,6 +1552,9 @@ function updateCurrentMeasureVisual() {
       const hintType = activeHintLevel === 1 ? "root note" : "chord note";
       path = `scores/${hintType} highlight/Section ${sectionIndex + 1}/${currentPiece().title}/${event.measure}.svg`;
     }
+    if (answerCelebrating) {
+      path = `scores/chord note highlight/Section ${sectionIndex + 1}/${currentPiece().title}/${event.measure}.svg`;
+    }
     score.src = assetUrl(path);
     localize(score, activeHintLevel ? "measure.scoreHintAlt" : "measure.scoreAlt", {
       piece: currentPiece().title,
@@ -1601,7 +1564,25 @@ function updateCurrentMeasureVisual() {
     score.classList.toggle("has-chord-note-halos", activeHintLevel === HINT_LEVELS);
   }
 
-  appendChordOverlays(tile.querySelector(".tile-score"), answersForMeasure);
+  let completion = tile.querySelector(".completion-mark");
+  if (answersForMeasure.length) {
+    if (!completion) {
+      completion = document.createElement("span");
+      completion.className = "completion-mark";
+      tile.querySelector(".tile-score").append(completion);
+    }
+    completion.replaceChildren();
+    answersForMeasure.forEach((answer, index) => {
+      if (index) completion.append(document.createTextNode(" · "));
+      completion.append(shapeImage(answer));
+      const answerLabel = document.createElement("span");
+      answerLabel.className = "measure-answer";
+      answerLabel.textContent = CHORDS[answer].label;
+      completion.append(answerLabel);
+    });
+  } else {
+    completion?.remove();
+  }
 
   const tileStatus = tile.querySelector(".tile-result");
   if (tileStatus) {
@@ -1656,6 +1637,7 @@ function advanceMeasure() {
   usedHint = false;
   activeHintLevel = 0;
   answerRevealed = false;
+  answerCelebrating = false;
   if (eventIndex >= currentPiece().events.length) {
     enterPieceReview();
     stageContent.querySelector(".review-sequence")?.focus({ preventScroll: true });
@@ -1708,9 +1690,18 @@ function renderPieceReview() {
       piece: piece.title,
       measure: event.measure
     }));
-    appendChordOverlays(tileScore, indices.map((answerIndex) =>
-      answers[answerIndex] || piece.events[answerIndex].chord
-    ));
+    const completion = document.createElement("span");
+    completion.className = "completion-mark";
+    indices.forEach((answerIndex, chordIndex) => {
+      const answer = answers[answerIndex] || piece.events[answerIndex].chord;
+      if (chordIndex) completion.append(document.createTextNode(" · "));
+      completion.append(shapeImage(answer));
+      const answerLabel = document.createElement("span");
+      answerLabel.className = "measure-answer";
+      answerLabel.textContent = CHORDS[answer].label;
+      completion.append(answerLabel);
+    });
+    tileScore.append(completion);
     item.append(label, tileScore);
     item.append(masteryBadgesFor(indices));
     sequence.append(item);
@@ -1795,27 +1786,8 @@ function renderCompletionResults() {
   results.append(actions);
   const overlay = document.createElement("div");
   overlay.className = "completion-overlay";
-  overlay.append(createConfetti());
   overlay.append(results);
   return overlay;
-}
-
-function createConfetti() {
-  const container = document.createElement("div");
-  container.className = "confetti-container";
-  container.setAttribute("aria-hidden", "true");
-  const colors = ["var(--tonic)", "var(--dominant)", "var(--subdominant)", "var(--ink)"];
-  for (let index = 0; index < 28; index += 1) {
-    const piece = document.createElement("span");
-    piece.className = "confetti-piece";
-    piece.style.setProperty("--confetti-x", `${(index * 37) % 100}%`);
-    piece.style.setProperty("--confetti-delay", `${(index % 7) * 70}ms`);
-    piece.style.setProperty("--confetti-duration", `${1050 + (index % 5) * 110}ms`);
-    piece.style.setProperty("--confetti-color", colors[index % colors.length]);
-    piece.style.setProperty("--confetti-rotation", `${(index * 53) % 180}deg`);
-    container.append(piece);
-  }
-  return container;
 }
 
 function mostConfusedChordPair(piece) {
@@ -1889,7 +1861,6 @@ function render() {
 }
 
 homeButton.addEventListener("click", returnToHome);
-wordmarkHome.addEventListener("click", returnToHome);
 document.querySelector("#language-switcher").addEventListener("click", (event) => {
   const button = event.target instanceof Element ? event.target.closest("button[data-lang]") : null;
   if (!button || button.dataset.lang === getLanguage()) return;
