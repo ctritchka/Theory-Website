@@ -1089,6 +1089,9 @@ function renderScoreSequence() {
       total: groupedEvents.length,
       state: { key: measureState }
     }, "aria");
+    const label = document.createElement("span");
+    label.className = "measure-label";
+    localize(label, "measure.label", { n: groupIndex + 1, total: groupedEvents.length });
     const tileScore = document.createElement("div");
     tileScore.className = "tile-score";
     let scorePath = measureScorePath(event);
@@ -1119,7 +1122,7 @@ function renderScoreSequence() {
     }
     tileScore.append(score);
     appendChordOverlays(tileScore, answered);
-    item.append(tileScore);
+    item.append(label, tileScore);
     const tileStatus = document.createElement("span");
     tileStatus.className = `tile-result${isCurrent ? " is-live" : ""}`;
     if (isComplete) {
@@ -1696,6 +1699,9 @@ function renderPieceReview() {
       total: groupedEvents.length,
       state: { key: "measure.complete" }
     }, "aria");
+    const label = document.createElement("span");
+    label.className = "measure-label";
+    localize(label, "measure.label", { n: groupIndex + 1, total: groupedEvents.length });
     const tileScore = document.createElement("div");
     tileScore.className = "tile-score";
     tileScore.append(image(measureScorePath(event), "measure.scoreAlt", "score", {
@@ -1705,13 +1711,12 @@ function renderPieceReview() {
     appendChordOverlays(tileScore, indices.map((answerIndex) =>
       answers[answerIndex] || piece.events[answerIndex].chord
     ));
-    item.append(tileScore);
+    item.append(label, tileScore);
     item.append(masteryBadgesFor(indices));
     sequence.append(item);
   });
   const controls = renderPieceControls();
-  const continueButton = makeButton("practice.continue", continueAfterReview, "primary-action review-continue");
-  stageContent.replaceChildren(controls, sequence, continueButton);
+  stageContent.replaceChildren(controls, sequence);
   if (completionVisible) stageContent.append(renderCompletionResults());
   if (autoplayReview) {
     autoplayReview = false;
